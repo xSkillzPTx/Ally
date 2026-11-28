@@ -88,7 +88,7 @@ public class RegisterDialog extends JDialog {
       DigitalID did = new DigitalID(id, pubTxt, Base64.getEncoder().encodeToString(sig));
 
       // 4. registar na blockchain
-      blockChain.addData(Conversion.objectToString(did));
+      blockChain.addDigitalID(did);
 
       createdPath = path;
       System.out.println("Identidade criada: " + id + " -> " + path + ".priv");

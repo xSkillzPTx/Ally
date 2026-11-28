@@ -5,6 +5,11 @@
 package core;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.List;
+
+import core.BlockData;
+import core.PropertyRecord;
 
 /**
  *
@@ -13,12 +18,15 @@ import java.io.Serializable;
 public class Block implements Serializable {
 
   private final String previousHash;
-  private final String data;
+  private final List<BlockData> data;
   private final int dificulty;
   private final long nonce;
   private final String currentHash;
 
-  public Block(String previousHash, String data, long nonce, int dif, String currentHash) {
+  public Block(
+      String previousHash, List<BlockData> data,
+      long nonce,
+      int dif, String currentHash) {
     this.previousHash = previousHash;
     this.data = data;
     this.nonce = nonce;
@@ -26,11 +34,17 @@ public class Block implements Serializable {
     this.currentHash = currentHash;
   }
 
+  public Block(String previousHash, long nonce, int dif, String currentHash) {
+    this.previousHash = previousHash;
+    this.data = new ArrayList<>();
+    this.nonce = nonce;
+    this.dificulty = dif;
+    this.currentHash = currentHash;
+  }
+
   public boolean isValid() {
-    // O currentHash vai começar com o número de zeros que está na dificulty
-    return currentHash.startsWith(String.format("%0" + dificulty + "d", 0))
-        // verificar se o currentHash é valido
-        && utils.SecurityUtils.getHash(previousHash + data + dificulty + nonce).equals(currentHash);
+    return currentHash.startsWith("0".repeat(dificulty))
+        && computeHash(previousHash, data, dificulty, nonce).equals(currentHash);
   }
 
   @Override
@@ -46,7 +60,7 @@ public class Block implements Serializable {
     return previousHash;
   }
 
-  public String getData() {
+  public List<BlockData> getData() {
     return data;
   }
 
@@ -56,6 +70,10 @@ public class Block implements Serializable {
 
   public long getNonce() {
     return nonce;
+  }
+
+  public static String computeHash(String prev, List<BlockData> data, int dif, long nonce) {
+    return utils.SecurityUtils.getHash(prev + data.toString() + dif + nonce);
   }
 
   private static final long serialVersionUID = 202611131108L;
