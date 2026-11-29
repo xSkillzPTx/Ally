@@ -1,31 +1,32 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package core;
 
-import digitalID.core.DigitalID;
 import java.io.FileInputStream;
+import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.security.PublicKey;
 import java.util.ArrayList;
+import java.util.HexFormat;
+import java.util.List;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.function.Consumer;
 
-import core.Block;
+import digitalID.core.DigitalID;
 import utils.Conversion;
 import utils.SecurityUtils;
 
-/**
- *
- * @author skillz
- */
 public class BlockChain {
 
   public static final int DIFICUTLY = 3;
+  private static final int MAX_PER_BLOCK = 50;
   private static final String FILENAME = "blockchain.bc";
+
   private ArrayList<Block> chain = new ArrayList<>();
+  private final BlockingQueue<BlockData> queue = new LinkedBlockingQueue<>();
+  private final List<Consumer<Block>> listeners = new CopyOnWriteArrayList<>();
 
   private static final BlockChain instance = new BlockChain();
 
@@ -33,65 +34,106 @@ public class BlockChain {
     return instance;
   }
 
+  @SuppressWarnings("unchecked")
   public BlockChain() {
-    // ler a blockchain apartir do ficheiro
+    System.out.println("Blockchain instanced");
     try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(FILENAME))) {
       chain = (ArrayList<Block>) in.readObject();
+    } catch (FileNotFoundException e) {
+      reset(); // primeira execução: cria o génesis
     } catch (Exception e) {
-      reset();
+      // ficheiro existe mas está estragado: NÃO o apagar em silêncio
+      throw new IllegalStateException("blockchain.bc inválido: " + e, e);
     }
   }
 
+  // ---------- fila ----------
+  public BlockData takePending() throws InterruptedException {
+    return queue.take();
+  }
+
+  public void drainPending(List<BlockData> destination) {
+    queue.drainTo(destination, MAX_PER_BLOCK - destination.size());
+  }
+
+  public int pendingCount() {
+    return queue.size();
+  }
+
+  // ---------- génesis ----------
   public void reset() {
     try {
-      // cria uma nova blockchain
       String prev = "000000";
 
-      // carregar a chave pública das Finanças do ficheiro
       PublicKey pub = SecurityUtils.loadPublicKey("Financas");
-
-      // convertar a chave em texto
       String pubTxt = Conversion.objectToString(pub);
 
-      /*
-       * Uma auto-assinatura não comprova nada, porque qualquer pessoa
-       * pode gerar chaves e chamar-se "Financas", a confiança vem de o
-       * registo estar no bloco 0, que é igual em todos os nós.
-       */
-
-      // criar o DigitalID das Finanças, sem assinatura
+      // o DigitalID vai dentro da lista, como objeto (não em texto)
       DigitalID genesis = new DigitalID("Financas", pubTxt, null);
-      System.out.println("Genesis " + genesis.toString());
+      List<BlockData> data = new ArrayList<>();
+      data.add(genesis);
 
-      // converter o DigitalID em texto, isto é o que vai para o bloco
-      String data = Conversion.objectToString(genesis);
+      long nonce = MinerPOW.getNonceP(prev, data, DIFICUTLY);
+      String current = Block.computeHash(prev, data, DIFICUTLY, nonce);
 
-      // minerar e criar o bloco
-      long nonce = MinerPOW.getNonceP(prev + data + DIFICUTLY, DIFICUTLY);
-      String current = utils.SecurityUtils.getHash(prev + data + DIFICUTLY + nonce);
-      Block b = new Block(prev, data, nonce, DIFICUTLY, current);
-      chain.add(b);
+      chain.add(new Block(prev, data, nonce, DIFICUTLY, current));
       save();
     } catch (Exception ex) {
-      System.getLogger(BlockChain.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+      throw new IllegalStateException("Não foi possível criar o génesis: " + ex.getMessage(), ex);
     }
   }
 
-  public void addData(String data) {
-    String prev = chain.getLast().getCurrentHash();
-    long nonce = MinerPOW.getNonceP(prev + data + DIFICUTLY, DIFICUTLY);
-    String current = utils.SecurityUtils.getHash(prev + data + DIFICUTLY + nonce);
-    Block b = new Block(prev, data, nonce, DIFICUTLY, current);
-    if (this.canAdd(b)) {
-      chain.add(b);
-      save(); // só grava se o bloco foi aceite
-    } else {
-      System.out.println("Bloco rejeitado: " + b.getCurrentHash());
-    }
+  // ---------- registar ----------
+  /**
+   * Valida e põe na fila. Não minera. Devolve false se o registo for inválido.
+   */
+  public boolean addData(byte[] pdfProof, String validationKey) {
+    String docHash = SecurityUtils.getHash(HexFormat.of().formatHex(pdfProof)); // hash, não o PDF
+    PropertyRecord record = new PropertyRecord(
+        docHash,
+        DigitalID.getCurrentID().getPublicKey(),
+        DigitalID.getCurrentID().getSignature(),
+        validationKey);
+    if (!record.isValid())
+      return false;
+    queue.add(record);
+    return true;
+  }
+
+  /** Põe uma identidade na fila para ser minada. */
+  public boolean addDigitalID(DigitalID id) {
+    queue.add(id);
+    return true;
+  }
+
+  // ---------- cadeia ----------
+  public synchronized boolean addBlock(Block b) {
+    if (!canAdd(b))
+      return false;
+    chain.add(b);
+    save();
+    listeners.forEach(l -> l.accept(b));
+    return true;
+  }
+
+  public synchronized boolean canAdd(Block block) {
+    return block.isValid() && block.getPreviousHash().equals(getLastBlock().getCurrentHash());
+  }
+
+  public synchronized Block getLastBlock() {
+    return chain.getLast();
+  }
+
+  public synchronized ArrayList<Block> getChain() {
+    return new ArrayList<>(chain);
+  }
+
+  public void onBlockAdded(Consumer<Block> l) {
+    listeners.add(l);
   }
 
   /** grava a blockchain no ficheiro */
-  public void save() {
+  public synchronized void save() {
     try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(FILENAME))) {
       out.writeObject(chain);
     } catch (Exception e) {
@@ -99,25 +141,12 @@ public class BlockChain {
     }
   }
 
-  public Block getLastBlock() {
-    return chain.getLast();
-  }
-
   @Override
-  public String toString() {
+  public synchronized String toString() {
     StringBuilder txt = new StringBuilder();
     for (Block block : chain) {
       txt.append("\n").append(block.toString());
     }
     return txt.toString();
   }
-
-  public ArrayList<Block> getChain() {
-    return chain;
-  }
-
-  public boolean canAdd(Block block) {
-    return block.isValid() && block.getPreviousHash().equals(getLastBlock().getCurrentHash());
-  }
-
 }

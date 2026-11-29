@@ -3,19 +3,17 @@ package gui;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
+import core.Block;
 import core.BlockChain;
+import core.Miner;
+import core.MinerPOW;
 import digitalID.core.DigitalID;
 
 public class App {
+
   public static void main(String[] args) {
-    BlockChain blockChain;
-    try {
-      blockChain = new BlockChain();
-    } catch (Exception e) {
-      System.out.println("Erro ao carregar a blockchain: " + e);
-      JOptionPane.showMessageDialog(null, "Erro ao carregar a blockchain: " + e.getMessage());
-      return;
-    }
+    BlockChain block = BlockChain.getInstance();
+    new Miner().start();
 
     SwingUtilities.invokeLater(() -> {
       LoginDialog login = new LoginDialog(null);
@@ -27,6 +25,8 @@ public class App {
 
       System.out.println("Entrou " + login.getIdentity().getName() + " como " + login.getRole());
       DigitalID.setCurrentID(login.getIdentity());
+
+      // Classe mineira que minera sempre que existe uma transação na queue
 
       MainScreen screen = new MainScreen();
       screen.setVisible(true);

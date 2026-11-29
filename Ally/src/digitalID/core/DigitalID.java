@@ -6,17 +6,19 @@ package digitalID.core;
 
 import java.io.Serializable;
 
+import core.BlockData;
+
 /**
  *
  * @author skillz
  */
-public class DigitalID implements Serializable {
+public class DigitalID implements BlockData {
 
   private final String name;
   private final String publicKey;
   private final String signature;
 
-  private static DigitalID identity = new DigitalID("a", "", "");
+  private static DigitalID identity = new DigitalID("", "", "");
 
   public static DigitalID getCurrentID() {
     return identity;
@@ -45,6 +47,10 @@ public class DigitalID implements Serializable {
 
   public String getPublicKey() {
     return publicKey;
+  }
+
+  public String getSignature() {
+    return this.signature;
   }
 
   private static final long serialVersionUID = 202611131108L;

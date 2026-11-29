@@ -1,70 +1,61 @@
-/*
- * Click nbfs://nbhost/SystemFileSystem/Templates/Licenses/license-default.txt to change this license
- * Click nbfs://nbhost/SystemFileSystem/Templates/Classes/Class.java to edit this template
- */
 package core;
 
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
-/**
- *
- * @author skillz
- */
+import core.BlockData;
+
 public class MinerPOW {
 
-  public static class MinerThr extends Thread {
+  private static class MinerThr extends Thread {
+    private final String prev;
+    private final List<BlockData> data;
+    private final int dif;
+    private final AtomicLong result;
+    private final AtomicBoolean found;
 
-    AtomicLong nonce;
-    String data;
-    int dif;
-
-    public MinerThr(AtomicLong nonce, String data, int dif) {
-      this.nonce = nonce;
+    MinerThr(String prev, List<BlockData> data, int dif,
+        AtomicLong result, AtomicBoolean found) {
+      this.prev = prev;
       this.data = data;
       this.dif = dif;
+      this.result = result;
+      this.found = found;
     }
 
+    @Override
     public void run() {
-      String zeros = String.format("%0" + dif + "d", 0);
-      while (nonce.get() == 0) {
-        long random = ThreadLocalRandom.current().nextLong();
-        String hash = utils.SecurityUtils.getHash(data + random);
+      String zeros = "0".repeat(dif);
+      while (!found.get()) {
+        long candidate = ThreadLocalRandom.current().nextLong();
+        String hash = Block.computeHash(prev, data, dif, candidate);
 
-        if (hash.startsWith(zeros)) {
-          System.out.println(random + " " + hash);
-          nonce.set(random);
+        if (hash.startsWith(zeros) && found.compareAndSet(false, true)) {
+          result.set(candidate); // só a primeira thread chega aqui
         }
       }
     }
   }
 
-  public static long getNonceP(String data, int dif) {
+  public static long getNonceP(String prev, List<BlockData> data, int dif) {
     int cores = Runtime.getRuntime().availableProcessors();
-    MinerThr thr[] = new MinerThr[cores];
-    AtomicLong nonce = new AtomicLong();
-    for (int i = 0; i < thr.length; i++) {
-      thr[i] = new MinerThr(nonce, data, dif);
+    AtomicLong result = new AtomicLong();
+    AtomicBoolean found = new AtomicBoolean(false);
+    MinerThr[] thr = new MinerThr[cores];
+
+    for (int i = 0; i < cores; i++) {
+      thr[i] = new MinerThr(prev, data, dif, result, found);
       thr[i].start();
     }
     try {
-      thr[0].join();
-    } catch (InterruptedException ex) {
-      System.getLogger(MinerPOW.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
+      for (MinerThr t : thr)
+        t.join();
+    } catch (InterruptedException e) {
+      found.set(true); // manda as threads parar
+      Thread.currentThread().interrupt();
     }
-    return nonce.get();
+    return result.get();
   }
-
-  // public static long getNonce(String data, int dif) {
-  // String zeros = String.format("%0" + dif + "d", 0);
-  // while (true) {
-  // long random = ThreadLocalRandom.current().nextLong();
-  // String hash = utils.SecurityUtils.getHash(data + random);
-  // if (hash.startsWith(zeros)) {
-  // System.out.println(random + " " + hash);
-  // return random;
-  // }
-  // }
-  // }
 }
