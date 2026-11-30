@@ -51,9 +51,18 @@ public class SecurityUtils {
      */
     
     public static String getHash(String data) {
+        return getHash(data.getBytes());
+    }
+
+    /**
+     * Gera a HASH de bytes (ex.: o conteúdo de um ficheiro PDF).
+     * É a única forma de calcular hashes no projeto, para o mesmo
+     * documento dar sempre o mesmo resultado.
+     */
+    public static String getHash(byte[] data) {
         try {
             MessageDigest mc = MessageDigest.getInstance(HASH_ALGORITHM);
-            return Base64.getEncoder().encodeToString(mc.digest(data.getBytes()));
+            return Base64.getEncoder().encodeToString(mc.digest(data));
         } catch (NoSuchAlgorithmException ex) {
             System.getLogger(SecurityUtils.class.getName()).log(System.Logger.Level.ERROR, (String) null, ex);
             return "ERROR in hash";

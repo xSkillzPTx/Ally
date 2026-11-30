@@ -4,8 +4,6 @@
  */
 package digitalID.core;
 
-import java.io.Serializable;
-
 import core.BlockData;
 
 /**
@@ -18,16 +16,6 @@ public class DigitalID implements BlockData {
   private final String publicKey;
   private final String signature;
 
-  private static DigitalID identity = new DigitalID("", "", "");
-
-  public static DigitalID getCurrentID() {
-    return identity;
-  }
-
-  public static void setCurrentID(DigitalID digitalID) {
-    identity = new DigitalID(digitalID.getName(), digitalID.getPublicKey(), "");
-  }
-
   public DigitalID(
       String name, String publicKey,
       String signature) {
@@ -38,7 +26,10 @@ public class DigitalID implements BlockData {
 
   @Override
   public String toString() {
-    return "DigitalID{" + "name=" + name + "\n publicKey=" + publicKey + "\n signature=" + signature + '}';
+    // texto curto para o ecrã; pode mudar à vontade, porque o hash do bloco
+    // já não depende do toString()
+    String shortName = name.length() > 16 ? name.substring(0, 16) + "..." : name;
+    return "DigitalID{" + shortName + "}";
   }
 
   public String getName() {
