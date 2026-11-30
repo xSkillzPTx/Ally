@@ -28,8 +28,14 @@ public class Miner extends Thread {
         long nonce = MinerPOW.getNonceP(prev, data, dif);
         String current = Block.computeHash(prev, data, dif, nonce);
 
-        blockChain.addBlock(new Block(prev, data, nonce, dif, current));
-        System.out.println("Mineração concluída!");
+        if (blockChain.addBlock(new Block(prev, data, nonce, dif, current))) {
+          System.out.println("Mineração concluída!");
+        } else {
+          // a cadeia mudou entretanto (ex.: chegou um bloco pela rede):
+          // os registos voltam para a fila para não se perderem
+          System.out.println("Bloco recusado, registos devolvidos à fila");
+          blockChain.requeue(data);
+        }
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();

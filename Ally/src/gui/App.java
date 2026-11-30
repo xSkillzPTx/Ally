@@ -1,18 +1,15 @@
 package gui;
 
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-import core.Block;
 import core.BlockChain;
 import core.Miner;
-import core.MinerPOW;
-import digitalID.core.DigitalID;
 
 public class App {
 
   public static void main(String[] args) {
-    BlockChain block = BlockChain.getInstance();
+    BlockChain.getInstance(); // carrega (ou cria) a blockchain antes de abrir janelas
+    // thread que minera sempre que existe um registo na fila
     new Miner().start();
 
     SwingUtilities.invokeLater(() -> {
@@ -23,13 +20,11 @@ public class App {
         System.exit(0);
       }
 
-      System.out.println("Entrou " + login.getIdentity().getName() + " como " + login.getRole());
-      DigitalID.setCurrentID(login.getIdentity());
+      Session session = new Session(login.getIdentity(), login.getPublicKey(),
+          login.getPrivateKey(), login.getRole());
+      System.out.println("Entrou " + session.identity().getName() + " como " + session.role());
 
-      // Classe mineira que minera sempre que existe uma transação na queue
-
-      MainScreen screen = new MainScreen();
-      screen.setVisible(true);
+      new MainScreen(session).setVisible(true);
     });
   }
 }
