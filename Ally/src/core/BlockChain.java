@@ -5,6 +5,9 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.KeyPair;
 import java.security.PublicKey;
 import java.util.ArrayList;
 import java.util.List;
@@ -28,15 +31,13 @@ public class BlockChain {
   private final BlockingQueue<BlockData> queue = new LinkedBlockingQueue<>();
   private final List<Consumer<Block>> listeners = new CopyOnWriteArrayList<>();
 
-  // ATENÇÃO: tem de ficar depois dos campos acima, porque os campos static
-  // são inicializados pela ordem em que aparecem no ficheiro
   private static final BlockChain instance = new BlockChain();
 
   public static BlockChain getInstance() {
     return instance;
   }
 
-  /** private: a única instância é a do getInstance() (um nó = uma cadeia) */
+  /** private: a única instância é a do getInstance() */
   @SuppressWarnings("unchecked")
   private BlockChain() {
     try (ObjectInputStream in = new ObjectInputStream(new FileInputStream(FILENAME))) {
@@ -49,7 +50,7 @@ public class BlockChain {
     }
   }
 
-  // ---------- fila ----------
+  // Queue, instead of waiting for the miners, it adds to a queue
   public BlockData takePending() throws InterruptedException {
     return queue.take();
   }
@@ -67,13 +68,21 @@ public class BlockChain {
     queue.addAll(data);
   }
 
-  // ---------- génesis ----------
+  // Reset blockchain e recriação do bloco genesis
   public void reset() {
     try {
       String prev = "000000";
+      if (!Files.exists(Path.of("Financas"))) {
+        KeyPair keys = SecurityUtils.generateKeyPair(2048);
+        SecurityUtils.savePublicKey(keys.getPublic(), "Financas");
+        SecurityUtils.savePrivateKey(keys.getPrivate(), "Financas", "123qwe");
+        System.out.println("Chaves do genesis criadas com password 123qwe");
+
+      }
       PublicKey pub = SecurityUtils.loadPublicKey("Financas");
       String pubTxt = Conversion.objectToString(pub);
-      // o DigitalID vai dentro da lista, como objeto (não em texto)
+
+      // o DigitalID vai dentro da lista como objeto
       DigitalID genesis = new DigitalID("Financas", pubTxt, null);
       List<BlockData> data = new ArrayList<>();
       data.add(genesis);
@@ -90,7 +99,7 @@ public class BlockChain {
 
   /**
    * Valida a credencial e põe-na na fila. Não minera.
-   * Só aceita credenciais assinadas pela chave do génesis (Finanças).
+   * Só aceita credenciais assinadas pela chave das Finanças.
    */
   public boolean addRecord(PropertyRecord record) {
     try {
@@ -103,7 +112,7 @@ public class BlockChain {
     return true;
   }
 
-  /** Põe uma identidade na fila para ser minada. */
+  // Põe uma identidade na fila para ser minada
   public boolean addDigitalID(DigitalID id) {
     queue.add(id);
     return true;
@@ -119,6 +128,8 @@ public class BlockChain {
     return true;
   }
 
+  // Verifica se o bloco é valido, se começa pelo 0 da dif e se a previousHash é
+  // igual a hash do ultimo bloco
   public synchronized boolean canAdd(Block block) {
     return block.isValid() && block.getPreviousHash().equals(getLastBlock().getCurrentHash());
   }
@@ -136,7 +147,7 @@ public class BlockChain {
     listeners.add(l);
   }
 
-  /** grava a blockchain no ficheiro */
+  // guarda a blockchain no ficheiro
   public synchronized void save() {
     try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(FILENAME))) {
       out.writeObject(chain);

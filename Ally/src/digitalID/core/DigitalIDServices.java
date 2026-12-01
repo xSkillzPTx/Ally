@@ -8,6 +8,9 @@ import utils.Conversion;
 
 public class DigitalIDServices {
 
+  /*
+   * Percorre a blockChain a procura da PublicKey associada ao name
+   */
   public static PublicKey getPublicKey(String name, BlockChain blockChain) {
     for (Block b : blockChain.getChain()) {
       for (BlockData d : b.getData()) {
@@ -21,6 +24,9 @@ public class DigitalIDServices {
     return null;
   }
 
+  /*
+   * Percorre a BlockChain a procura do utilizador associado a respetiva PublicKey
+   */
   public static DigitalID getByPublicKey(PublicKey pub, BlockChain blockChain) {
     for (Block b : blockChain.getChain()) {
       for (BlockData d : b.getData()) {
@@ -37,7 +43,7 @@ public class DigitalIDServices {
     return null;
   }
 
-  /** A chave das Finanças é a do DigitalID que está no bloco génesis. */
+  /* Devolve a PublicKey do bloco genesis */
   public static PublicKey getIssuerKey(BlockChain blockChain) throws Exception {
     for (BlockData d : blockChain.getChain().get(0).getData()) {
       if (d instanceof DigitalID id)

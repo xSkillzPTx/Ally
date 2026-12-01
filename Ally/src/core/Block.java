@@ -28,6 +28,7 @@ public class Block implements Serializable {
     this.currentHash = currentHash;
   }
 
+  // Verifies the block
   public boolean isValid() {
     return currentHash.startsWith("0".repeat(dificulty))
         && computeHash(previousHash, data, dificulty, nonce).equals(currentHash);

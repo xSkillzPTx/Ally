@@ -29,9 +29,9 @@ public class PropertyRecord implements BlockData {
   /**
    * O emissor cria e assina a credencial.
    *
-   * @param matriz Nº Matriz do imóvel (só o hash vai para a blockchain)
-   * @param owner chave pública do titular
-   * @param document bytes do documento das Finanças
+   * @param matriz    Nº Matriz do imóvel (só o hash vai para a blockchain)
+   * @param owner     chave pública do titular
+   * @param document  bytes do documento das Finanças
    * @param issuerKey chave privada do emissor (Finanças)
    */
   public PropertyRecord(String matriz, PublicKey owner, byte[] document, PrivateKey issuerKey) throws Exception {
@@ -43,7 +43,7 @@ public class PropertyRecord implements BlockData {
     this.issuerSignature = Base64.getEncoder().encodeToString(sign);
   }
 
-  /** O mesmo Nº Matriz tem de dar sempre o mesmo hash (emitir e verificar). */
+  /** O mesmo Nº Matriz tem de dar sempre o mesmo hash */
   public static String hashMatriz(String matriz) {
     return SecurityUtils.getHash(matriz.trim().toUpperCase());
   }
@@ -55,7 +55,6 @@ public class PropertyRecord implements BlockData {
 
   /**
    * A credencial é válida se a assinatura corresponder à chave do emissor
-   * (a chave das Finanças que está no bloco génesis).
    */
   public boolean isValid(PublicKey issuerKey) {
     try {
@@ -66,7 +65,7 @@ public class PropertyRecord implements BlockData {
     }
   }
 
-  /** O documento apresentado é o mesmo que o emissor viu? */
+  // Compara dois documentos e devolve true caso sejam iguais
   public boolean matchesDocument(byte[] document) {
     return docHash.equals(SecurityUtils.getHash(document));
   }
