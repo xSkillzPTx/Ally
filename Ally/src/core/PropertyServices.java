@@ -6,8 +6,8 @@ package core;
 public class PropertyServices {
 
   /**
-   * Devolve a credencial mais recente do imóvel, ou null se não existir.
-   * (A mais recente, porque um imóvel pode mudar de dono.)
+   * Devolve a credencial mais recente do imóvel, ou null se não existir
+   * Devolve a mais recente visto o Imovel poder mudar de dono
    */
   public static PropertyRecord getRecord(String matriz, BlockChain blockChain) {
     String hash = PropertyRecord.hashMatriz(matriz);

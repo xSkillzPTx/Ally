@@ -7,8 +7,8 @@ package digitalID.core;
 import core.BlockData;
 
 /**
- *
- * @author skillz
+ * DigitalID guardada na blockCHain
+ * 
  */
 public class DigitalID implements BlockData {
 
@@ -26,8 +26,6 @@ public class DigitalID implements BlockData {
 
   @Override
   public String toString() {
-    // texto curto para o ecrã; pode mudar à vontade, porque o hash do bloco
-    // já não depende do toString()
     String shortName = name.length() > 16 ? name.substring(0, 16) + "..." : name;
     return "DigitalID{" + shortName + "}";
   }
